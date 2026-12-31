@@ -5017,6 +5017,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * Please, use [`quote-props`](https://eslint.style/rules/quote-props) in [`@stylistic/eslint-plugin`](https://eslint.style).
 	 * @see https://eslint.org/docs/latest/rules/quote-props
 	 */
+    
 	"quote-props":
 		| Linter.RuleEntry<["always" | "consistent"]>
 		| Linter.RuleEntry<
