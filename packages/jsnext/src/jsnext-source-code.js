@@ -289,6 +289,12 @@ class JSNextSourceCode extends TokenStore {
 	#graphByNode;
 
 	/**
+	 * Lazily materialized control flow graphs keyed by execution-unit AST node.
+	 * @type {WeakMap<Object, Object>}
+	 */
+	#controlFlowGraphs = new WeakMap();
+
+	/**
 	 * Creates a new `JSNextSourceCode`.
 	 * @param {Object} config SourceCode configuration.
 	 * @param {string} config.text Source text (without BOM).
@@ -1156,6 +1162,237 @@ class JSNextSourceCode extends TokenStore {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Returns a normalized control flow graph for an execution-unit AST node
+	 * backed by `@eslint/jskit`'s `FlowBufferReader`.
+	 * @param {Object} node Execution-unit root node.
+	 * @returns {Object|null} Control flow graph descriptor, or `null` if unavailable.
+	 * @throws {TypeError} If `node` is missing.
+	 */
+	getControlFlowGraph(node) {
+		if (!node) {
+			throw new TypeError("Missing required argument: node.");
+		}
+
+		const flow = this.flow;
+
+		if (!flow || !isGraphStartingNode(node)) {
+			return null;
+		}
+
+		const cached = this.#controlFlowGraphs.get(node);
+
+		if (cached) {
+			return cached;
+		}
+
+		const graphId = this.#graphIdOf(this.#handleOf(node));
+
+		if (graphId < 0) {
+			return null;
+		}
+
+		const firstBlock = flow.graphField(graphId, jskit.G_FIRST_BLOCK);
+		const blockCount = flow.graphField(graphId, jskit.G_BLOCK_COUNT);
+		const blockMap = new Map();
+		const blocks = [];
+
+		for (let i = 0; i < blockCount; i++) {
+			const globalId = firstBlock + i;
+			const block = {
+				id: i,
+				reachable:
+					(flow.blockField(globalId, jskit.B_FLAGS) &
+						jskit.BF_REACHABLE) !==
+					0,
+				nextBlocks: [],
+				prevBlocks: [],
+				allPrevBlocks: [],
+				startNode: null,
+				startsOnExit: false,
+			};
+
+			blockMap.set(globalId, block);
+			blocks.push(block);
+		}
+
+		const resumeTargetByCond = new Map();
+
+		for (let i = 0; i < blockCount; i++) {
+			const globalId = firstBlock + i;
+			const block = blocks[i];
+			const succFirst = flow.blockField(globalId, jskit.B_SUCC_FIRST);
+			const succCount = flow.blockField(globalId, jskit.B_SUCC_COUNT);
+
+			for (let s = 0; s < succCount; s++) {
+				const edgeId = succFirst + s;
+				const targetBlock = blockMap.get(
+					flow.edgeField(edgeId, jskit.E_TO),
+				);
+
+				if (targetBlock) {
+					block.nextBlocks.push(targetBlock);
+
+					if (
+						(flow.edgeField(edgeId, jskit.E_FLAGS) &
+							jskit.EDGE_KIND_MASK) ===
+						jskit.EK_RESUME
+					) {
+						const cond = flow.edgeField(edgeId, jskit.E_COND);
+
+						if (cond !== 0) {
+							resumeTargetByCond.set(cond, targetBlock);
+						}
+					}
+				}
+			}
+
+			const predFirst = flow.blockField(globalId, jskit.B_PRED_FIRST);
+			const predCount = flow.blockField(globalId, jskit.B_PRED_COUNT);
+
+			for (let p = 0; p < predCount; p++) {
+				const edge = flow.predecessorEdge(predFirst + p);
+				const prevBlock = blockMap.get(
+					flow.edgeField(edge, jskit.E_FROM),
+				);
+
+				if (prevBlock) {
+					block.allPrevBlocks.push(prevBlock);
+					if (prevBlock.reachable) {
+						block.prevBlocks.push(prevBlock);
+					}
+				}
+			}
+		}
+
+		const sourceCode = this;
+
+		/**
+		 * Resolves the containing control flow block for a node by walking up until a handle maps cleanly.
+		 * @param {Object} targetNode AST node.
+		 * @returns {Object|null} Control flow block descriptor or `null`.
+		 */
+		function resolveBlockFromHandleNode(targetNode) {
+			for (
+				let current = targetNode;
+				current && current !== node.parent;
+				current = current.parent
+			) {
+				const handle = sourceCode.#handleOf(current);
+
+				if (handle !== 0) {
+					const block = blockMap.get(flow.blockOfNode(handle));
+
+					if (block) {
+						return block;
+					}
+				}
+			}
+
+			return null;
+		}
+
+		/**
+		 * Resolves entry control flow blocks for a node inside the unit.
+		 * @param {Object} targetNode AST node.
+		 * @returns {Array<Object>} Matching block descriptors.
+		 */
+		function resolveEnterBlocks(targetNode) {
+			if (!targetNode) {
+				return [];
+			}
+
+			/*
+			 * Compound assignments (`a += await expr`) read `a` before
+			 * evaluating `right`, whereas `@eslint/jskit` places the target
+			 * handle in the post-RHS write block. Resolve the pre-RHS read
+			 * block from the enclosing `AssignmentExpression`.
+			 */
+			if (
+				targetNode.parent &&
+				targetNode.parent.type === "AssignmentExpression" &&
+				targetNode.parent.left === targetNode &&
+				targetNode.parent.operator !== "="
+			) {
+				const parentBlock = resolveBlockFromHandleNode(
+					targetNode.parent,
+				);
+
+				if (parentBlock) {
+					return [parentBlock];
+				}
+			}
+
+			const block = resolveBlockFromHandleNode(targetNode);
+
+			return block ? [block] : [];
+		}
+
+		/**
+		 * Resolves exit control flow blocks for a node inside the unit.
+		 * @param {Object} targetNode AST node.
+		 * @returns {Array<Object>} Matching block descriptors.
+		 */
+		function resolveExitBlocks(targetNode) {
+			if (!targetNode) {
+				return [];
+			}
+
+			let cursor = targetNode;
+
+			while (cursor) {
+				if (
+					cursor.type === "AwaitExpression" ||
+					cursor.type === "YieldExpression"
+				) {
+					const resumed = resumeTargetByCond.get(
+						sourceCode.#handleOf(cursor),
+					);
+
+					if (resumed) {
+						return [resumed];
+					}
+				}
+
+				if (cursor.type === "BinaryExpression") {
+					cursor = cursor.right;
+				} else if (cursor.type === "LogicalExpression") {
+					cursor = cursor.right;
+				} else if (cursor.type === "SequenceExpression") {
+					cursor = cursor.expressions.at(-1);
+				} else {
+					break;
+				}
+			}
+
+			const block = resolveBlockFromHandleNode(cursor);
+
+			return block ? [block] : [];
+		}
+
+		const initialGlobal = flow.graphField(graphId, jskit.G_INITIAL);
+		const returnedList = flow.graphField(graphId, jskit.G_RETURNED);
+		const thrownList = flow.graphField(graphId, jskit.G_THROWN);
+
+		const cfg = {
+			initialBlock: blockMap.get(initialGlobal) || blocks[0],
+			returnedBlocks: flow
+				.listItems(returnedList)
+				.map(id => blockMap.get(id))
+				.filter(Boolean),
+			thrownBlocks: flow
+				.listItems(thrownList)
+				.map(id => blockMap.get(id))
+				.filter(Boolean),
+			blocks,
+			getBlocks: resolveEnterBlocks,
+			getExitBlocks: resolveExitBlocks,
+		};
+
+		this.#controlFlowGraphs.set(node, cfg);
+		return cfg;
 	}
 
 	/**
