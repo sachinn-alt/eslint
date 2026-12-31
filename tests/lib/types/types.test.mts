@@ -517,6 +517,8 @@ sourceCode.isEndReachable(AST); // $ExpectType boolean
 
 sourceCode.isSecondIterationReachable(AST); // $ExpectType boolean
 
+sourceCode.getControlFlowGraph(AST); // $ExpectType ControlFlowGraph | null
+
 sourceCode.getDeclaredVariables(AST); // $ExpectType Variable[]
 
 sourceCode.getAncestors(AST); // $ExpectType Node[]

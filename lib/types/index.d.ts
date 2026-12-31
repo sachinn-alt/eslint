@@ -356,6 +356,8 @@ export class SourceCode implements TextSourceCode<{
 
 	isSecondIterationReachable(node: ESTree.Node): boolean;
 
+	getControlFlowGraph(node: ESTree.Node): SourceCode.ControlFlowGraph | null;
+
 	markVariableAsUsed(name: string, refNode?: ESTree.Node): boolean;
 
 	traverse(options?: {
@@ -364,6 +366,24 @@ export class SourceCode implements TextSourceCode<{
 }
 
 export namespace SourceCode {
+	interface ControlFlowBlock {
+		readonly id: number;
+		readonly reachable: boolean;
+		readonly nextBlocks: readonly ControlFlowBlock[];
+		readonly prevBlocks: readonly ControlFlowBlock[];
+		readonly allPrevBlocks: readonly ControlFlowBlock[];
+		readonly startNode: ESTree.Node | null;
+		readonly startsOnExit: boolean;
+	}
+
+	interface ControlFlowGraph {
+		readonly initialBlock: ControlFlowBlock;
+		readonly returnedBlocks: readonly ControlFlowBlock[];
+		readonly thrownBlocks: readonly ControlFlowBlock[];
+		readonly blocks: readonly ControlFlowBlock[];
+		getBlocks(node: ESTree.Node): readonly ControlFlowBlock[];
+		getExitBlocks(node: ESTree.Node): readonly ControlFlowBlock[];
+	}
 	interface Config {
 		text: string;
 		ast: AST.Program;

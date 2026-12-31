@@ -620,6 +620,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * @since 0.24.0
 	 * @see https://eslint.org/docs/latest/rules/constructor-super
 	 */
+    
 	"constructor-super": Linter.RuleEntry<[]>;
 
 	/**
@@ -3898,6 +3899,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * @since 0.24.0
 	 * @see https://eslint.org/docs/latest/rules/no-this-before-super
 	 */
+    
 	"no-this-before-super": Linter.RuleEntry<[]>;
 
 	/**
@@ -4319,6 +4321,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * @since 9.0.0-alpha.1
 	 * @see https://eslint.org/docs/latest/rules/no-useless-assignment
 	 */
+    
 	"no-useless-assignment": Linter.RuleEntry<[]>;
 
 	/**
@@ -4432,6 +4435,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * @since 3.9.0
 	 * @see https://eslint.org/docs/latest/rules/no-useless-return
 	 */
+    
 	"no-useless-return": Linter.RuleEntry<[]>;
 
 	/**
@@ -5090,6 +5094,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * @since 5.3.0
 	 * @see https://eslint.org/docs/latest/rules/require-atomic-updates
 	 */
+    
 	"require-atomic-updates": Linter.RuleEntry<
 		[
 			Partial<{

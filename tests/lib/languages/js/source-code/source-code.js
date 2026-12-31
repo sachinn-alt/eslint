@@ -5249,6 +5249,84 @@ describe("SourceCode", () => {
 		});
 	});
 
+	describe("getControlFlowGraph(node)", () => {
+		const PARSER_OPTIONS = { ...DEFAULT_CONFIG, ecmaVersion: "latest" };
+
+		/**
+		 * Parses source text into AST and `SourceCode`.
+		 * @param {string} code Source code.
+		 * @returns {{ast: ASTNode, sourceCode: SourceCode}} Parsed result.
+		 */
+		function createSourceCode(code) {
+			const ast = espree.parse(code, PARSER_OPTIONS);
+			const sourceCode = new SourceCode(code, ast);
+
+			return { ast, sourceCode };
+		}
+
+		it("should throw an error when argument is missing", () => {
+			const { sourceCode } = createSourceCode("function f() {}");
+
+			assert.throws(() => {
+				sourceCode.getControlFlowGraph();
+			}, /Missing required argument: node/u);
+		});
+
+		it("should return null for non-ESTree ASTs and non-unit AST nodes", () => {
+			const customAst = {
+				type: "Root",
+				comments: [],
+				tokens: [],
+				loc: {},
+				range: [],
+			};
+			const customSourceCode = new SourceCode("foo", customAst);
+
+			assert.isNull(customSourceCode.getControlFlowGraph(customAst));
+
+			const { ast, sourceCode } = createSourceCode("const x = 1;");
+
+			sourceCode.traverse({ emitCodePathEvents: false });
+			assert.isNull(sourceCode.getControlFlowGraph(ast.body[0]));
+		});
+
+		it("should build and cache per-unit CFGs for Program, functions, StaticBlock, and field initializers", () => {
+			const code = [
+				"function outer(flag) {",
+				"  function inner() { return 1; }",
+				"  if (flag) { return 2; }",
+				"  return inner();",
+				"}",
+				"class C {",
+				"  field = (a = 1);",
+				"  static { if (true) {} }",
+				"}",
+			].join("\n");
+			const { ast, sourceCode } = createSourceCode(code);
+			const outerFn = ast.body[0];
+			const classNode = ast.body[1];
+			const fieldInit = classNode.body.body[0].value;
+			const staticBlock = classNode.body.body[1];
+
+			// Also verify getControlFlowGraph works lazily before sourceCode.traverse().
+			const programCfg = sourceCode.getControlFlowGraph(ast);
+			const fnCfg = sourceCode.getControlFlowGraph(outerFn);
+			const fieldCfg = sourceCode.getControlFlowGraph(fieldInit);
+			const staticCfg = sourceCode.getControlFlowGraph(staticBlock);
+
+			assert.strictEqual(sourceCode.getControlFlowGraph(outerFn), fnCfg);
+			assert.isObject(programCfg.initialBlock);
+			assert.isArray(programCfg.thrownBlocks);
+			assert.isAbove(fnCfg.returnedBlocks.length, 0);
+			assert.isAbove(fnCfg.getBlocks(outerFn.body.body[1]).length, 0);
+			assert.isAbove(fnCfg.getExitBlocks(outerFn.body.body[1]).length, 0);
+			assert.deepStrictEqual(fnCfg.getBlocks(classNode), []);
+			assert.deepStrictEqual(fnCfg.getExitBlocks(classNode), []);
+			assert.isAbove(fieldCfg.blocks.length, 0);
+			assert.isAbove(staticCfg.blocks.length, 0);
+		});
+	});
+
 	describe("traverse()", () => {
 		it("should return an array of steps", () => {
 			const code = "var foo = 1;";
