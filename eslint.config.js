@@ -383,6 +383,7 @@ module.exports = defineConfig([
 				project: [
 					"tests/lib/types/tsconfig.json",
 					"packages/js/tests/types/tsconfig.json",
+					"packages/jsnext/tests/types/tsconfig.json",
 					"packages/eslint-config-eslint/tests/types/tsconfig.json",
 				],
 			},

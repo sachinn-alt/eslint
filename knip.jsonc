@@ -48,5 +48,9 @@
       "entry": ["tests/types/**/*.mts"],
       "ignoreDependencies": ["eslint"],
     },
+    "packages/jsnext": {
+      "entry": ["tests/types/**/*.mts", "tests/*.js"],
+      "ignoreDependencies": ["@eslint/core", "eslint"],
+    },
   },
 }

@@ -1,0 +1,60 @@
+{
+  "name": "@eslint/jsnext",
+  "version": "0.0.0",
+  "description": "Experimental next-generation JavaScript and TypeScript language plugin for ESLint powered by @eslint/jskit.",
+  "type": "commonjs",
+  "main": "./src/index.js",
+  "types": "./types/index.d.ts",
+  "scripts": {
+    "test": "mocha tests/*.js",
+    "test:types": "tsc -p tests/types/tsconfig.json"
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "src",
+    "types"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/eslint/eslint.git",
+    "directory": "packages/jsnext"
+  },
+  "homepage": "https://eslint.org",
+  "bugs": {
+    "url": "https://github.com/eslint/eslint/issues/"
+  },
+  "keywords": [
+    "eslint",
+    "eslint-plugin",
+    "javascript",
+    "typescript",
+    "jskit",
+    "jsnext"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@eslint-community/eslint-utils": "^4.8.0",
+    "@eslint/plugin-kit": "^0.7.3",
+    "globals": "^16.2.0"
+  },
+  "peerDependencies": {
+    "@eslint/core": "^1.2.1",
+    "@eslint/jskit": "^0.0.0",
+    "eslint": "^10.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@eslint/core": {
+      "optional": true
+    },
+    "@eslint/jskit": {
+      "optional": true
+    },
+    "eslint": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24"
+  }
+}
