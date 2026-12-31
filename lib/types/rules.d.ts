@@ -213,6 +213,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * @since 2.0.0-alpha-1
 	 * @see https://eslint.org/docs/latest/rules/array-callback-return
 	 */
+    
 	"array-callback-return": Linter.RuleEntry<
 		[
 			Partial<{
@@ -550,6 +551,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * @since 0.0.9
 	 * @see https://eslint.org/docs/latest/rules/complexity
 	 */
+    
 	complexity: Linter.RuleEntry<
 		[
 			| Partial<{
@@ -589,6 +591,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * @since 0.4.0
 	 * @see https://eslint.org/docs/latest/rules/consistent-return
 	 */
+    
 	"consistent-return": Linter.RuleEntry<
 		[
 			Partial<{
@@ -923,6 +926,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * @since 4.2.0
 	 * @see https://eslint.org/docs/latest/rules/getter-return
 	 */
+    
 	"getter-return": Linter.RuleEntry<
 		[
 			Partial<{
@@ -2268,6 +2272,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * @since 6.7.0
 	 * @see https://eslint.org/docs/latest/rules/no-constructor-return
 	 */
+    
 	"no-constructor-return": Linter.RuleEntry<[]>;
 
 	/**
@@ -2848,6 +2853,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * @since 1.0.0-rc-2
 	 * @see https://eslint.org/docs/latest/rules/no-invalid-this
 	 */
+    
 	"no-invalid-this": Linter.RuleEntry<
 		[
 			Partial<{
@@ -3423,6 +3429,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * @since 7.3.0
 	 * @see https://eslint.org/docs/latest/rules/no-promise-executor-return
 	 */
+    
 	"no-promise-executor-return": Linter.RuleEntry<
 		[
 			{
@@ -4085,6 +4092,7 @@ export interface ESLintRules extends Linter.RulesRecord {
 	 * @since 7.3.0
 	 * @see https://eslint.org/docs/latest/rules/no-unreachable-loop
 	 */
+    
 	"no-unreachable-loop": Linter.RuleEntry<
 		[
 			Partial<{

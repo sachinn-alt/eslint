@@ -5154,6 +5154,101 @@ describe("SourceCode", () => {
 		});
 	});
 
+	describe("isSecondIterationReachable(node)", () => {
+		const PARSER_OPTIONS = { ...DEFAULT_CONFIG, ecmaVersion: "latest" };
+
+		/**
+		 * Parses and traverses the given code.
+		 * @param {string} code The code to parse.
+		 * @returns {{ast: ASTNode, sourceCode: SourceCode}} The AST and SourceCode.
+		 */
+		function parseAndTraverse(code) {
+			const ast = espree.parse(code, PARSER_OPTIONS);
+			const sourceCode = new SourceCode(code, ast);
+
+			sourceCode.traverse();
+
+			return { ast, sourceCode };
+		}
+
+		it("should throw an error when argument is missing", () => {
+			assert.throws(() => {
+				linter.verify("foo", {
+					plugins: {
+						test: {
+							rules: {
+								"is-second-iteration-reachable": {
+									create: context => ({
+										Program() {
+											context.sourceCode.isSecondIterationReachable();
+										},
+									}),
+								},
+							},
+						},
+					},
+					rules: { "test/is-second-iteration-reachable": 2 },
+				});
+			}, /Missing required argument: node/u);
+		});
+
+		it("should return true for loops whose body can repeat", () => {
+			const { ast, sourceCode } = parseAndTraverse(
+				[
+					"while (a) { foo(); }",
+					"do { bar(); } while (b);",
+					"for (let i = 0; i < 10; i++) { if (x) continue; break; }",
+					"for (const k in obj) { baz(); }",
+					"for (const v of arr) { qux(); }",
+				].join("\n"),
+			);
+
+			for (const statement of ast.body) {
+				assert.isTrue(
+					sourceCode.isSecondIterationReachable(statement),
+					`Expected ${statement.type} second iteration to be reachable`,
+				);
+			}
+		});
+
+		it("should return false for loops that always exit on the first iteration", () => {
+			const { ast, sourceCode } = parseAndTraverse(
+				[
+					"while (a) { break; }",
+					"do { break; } while (b);",
+					"for (;;) { throw new Error(); }",
+					"function f() { for (const k in obj) { return k; } }",
+					"function g() { return; while (a) { foo(); } }",
+				].join("\n"),
+			);
+
+			assert.isFalse(sourceCode.isSecondIterationReachable(ast.body[0]));
+			assert.isFalse(sourceCode.isSecondIterationReachable(ast.body[1]));
+			assert.isFalse(sourceCode.isSecondIterationReachable(ast.body[2]));
+			assert.isFalse(
+				sourceCode.isSecondIterationReachable(ast.body[3].body.body[0]),
+			);
+			assert.isFalse(
+				sourceCode.isSecondIterationReachable(ast.body[4].body.body[1]),
+			);
+		});
+
+		it("should return true for every node when the AST is not ESTree", () => {
+			const ast = {
+				type: "Root",
+				comments: [],
+				tokens: [],
+				loc: {},
+				range: [],
+			};
+			const sourceCode = new SourceCode("foo;", ast);
+
+			sourceCode.traverse();
+
+			assert.isTrue(sourceCode.isSecondIterationReachable(ast));
+		});
+	});
+
 	describe("traverse()", () => {
 		it("should return an array of steps", () => {
 			const code = "var foo = 1;";
@@ -5311,6 +5406,29 @@ describe("SourceCode", () => {
 				);
 				assert.isArray(step.args, "call step should have args array");
 			});
+		});
+
+		it("should skip CodePathAnalyzer call steps when emitCodePathEvents is false and rebuild when requested", () => {
+			const code = "while (a) { break; }";
+			const ast = espree.parse(code, DEFAULT_CONFIG);
+			const sourceCode = new SourceCode(code, ast);
+
+			const stepsWithoutEvents = sourceCode.traverse({
+				emitCodePathEvents: false,
+			});
+
+			assert.strictEqual(
+				stepsWithoutEvents.filter(step => step.kind === 2).length,
+				0,
+			);
+			assert.isFalse(sourceCode.isSecondIterationReachable(ast.body[0]));
+
+			const stepsWithEvents = sourceCode.traverse();
+
+			assert.isAbove(
+				stepsWithEvents.filter(step => step.kind === 2).length,
+				0,
+			);
 		});
 
 		it("should work with simple expressions", () => {

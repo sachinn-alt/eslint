@@ -354,9 +354,13 @@ export class SourceCode implements TextSourceCode<{
 
 	isEndReachable(node: ESTree.Node): boolean;
 
+	isSecondIterationReachable(node: ESTree.Node): boolean;
+
 	markVariableAsUsed(name: string, refNode?: ESTree.Node): boolean;
 
-	traverse(): Iterable<TraversalStep>;
+	traverse(options?: {
+		emitCodePathEvents?: boolean | undefined;
+	}): Iterable<TraversalStep>;
 }
 
 export namespace SourceCode {
